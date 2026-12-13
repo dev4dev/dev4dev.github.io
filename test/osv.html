@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OS Versions</title>
+
+    <style>
+        table, th, td {
+            border: black 1px solid;
+        }
+
+        .name {
+            padding: 0 10px;
+        }
+
+        .count {
+            text-align: end;
+            padding-left: 10px;
+        }
+    </style>
+</head>
+<body>
+    <form accept="javascript: void()">
+        <input type="file" name="csv" id="csv">
+
+        <button id="action">Calculate</button>
+    </form>
+
+    <div>
+        <h3>Result:</h3>
+        <div id="result">Waiting...</div>
+    </div>
+</body>
+
+<script>
+
+const output = document.getElementById('result')
+
+function loadFile(file) {
+    var fr = new FileReader();
+    fr.onload = function() {
+        getVersions(fr.result)
+    }
+    fr.readAsText(file);
+}
+
+function getVersions(content) {
+    const lines = content.split("\n").map(line => {
+        return line.trim()
+    })
+    
+    let processing = false
+    let data = []
+    for (const line of lines) {
+        if (line.startsWith('OS with version') && !processing) {
+            processing = true
+            continue
+        }
+
+        if (processing) {
+            if (line === "") {
+                break
+            }
+            data.push(line)
+        }
+    }
+
+    process(data)
+}
+
+function process(data) {
+    data.sort()
+    let result = {}
+    // initial calculation
+    for (const version of data) {
+        const [v, count] = version.split(",")
+        const [base] = v.split(".")
+        if (base === "") {
+            console.warn("Empty version: ", version)
+            continue
+        }
+        
+        let os = base.trim()
+        let accum = result[os] || 0
+        accum += parseInt(count, 10)
+        result[os] = accum
+    }
+
+    // groupping
+    let groupped = {}
+    for (const os in result) {
+        const [baseOS] = os.split(' ')
+        if (!groupped[baseOS]) {
+            groupped[baseOS] = {}
+        }
+        groupped[baseOS][os] = result[os]
+    }
+
+    formatOutput(groupped)
+}
+
+function formatOutput(groupped) {
+    console.log(groupped)
+    let result = ""
+    for (const baseOS in groupped) {
+        result += `<h4>${baseOS}</h4>`
+        const versions = groupped[baseOS]
+        result += '<table><thead><tr><th>Version</th><th>Count</th></tr></thead>'
+        for (const version in versions) {
+            const count = versions[version]
+            console.log(version, count)
+            result += `<tr><td class="name">${version}</td><td class="count">${count}</td></tr>`
+        }
+        result += '</table>'
+    }
+    output.innerHTML = result
+}
+
+const button = document.getElementById('action')
+button.addEventListener('click', (e) => {
+    e.preventDefault()
+    output.innerText = "Processing..."
+    const file = document.getElementById('csv')
+    loadFile(file.files[0])
+})
+
+</script>
+</html>
